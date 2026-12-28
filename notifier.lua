@@ -6,7 +6,7 @@ local ONLY_LOCAL_PLAYER = true   -- false = avisa tambem de outros jogadores
 local GUI_FALLBACK      = true   -- true = tambem le TextLabels da PlayerGui
 local NOTIFY_STARTUP    = true   -- aviso no webhook quando o script liga
 local NOTIFY_STOP       = true   -- aviso no webhook quando o script para
-local NOTIFY_ROBBERIES  = true   -- "just robbed X for $N" e "stole $N from X"
+local NOTIFY_ROBBERIES  = true   -- todos os roubos no chat do sistema
 local NOTIFY_MANSION    = true   -- "has defeated the VP"
 local NOTIFY_AIRDROP    = true   -- "collected an airdrop"
 local NOTIFY_COLORS     = true   -- "got a <raridade> <cor> LvlN"
@@ -182,13 +182,17 @@ local function main()
     end
 
     local function stripArticle(place)
-        return (place:gsub("^[Aa]n? ", ""):gsub("^[Tt]he ", ""))
+        local s = place:gsub("[!%.]+%s*$", "")
+        s = s:gsub("^%s+", ""):gsub("%s+$", "")
+        s = s:gsub("^[Aa]n? ", ""):gsub("^[Tt]he ", "")
+        return s
     end
 
     local function parseSystemMessage(text)
         if type(text) ~= "string" then return nil end
         local clean = text:gsub("<[^>]+>", "")
         clean = clean:gsub("^%s*%[System%]%s*:?%s*", "")
+        clean = clean:gsub("%s+", " ")
 
         local who, rarity, color, level =
             clean:match("(%S+) got an? (%a+) (.-) Lvl%s*(%d+)")
@@ -205,10 +209,28 @@ local function main()
                      amount = tonumber((amount:gsub(",", ""))), clean = clean }
         end
 
+        who, place, amount = clean:match("(%S+) robbed (.-) for %$([%d,]+)")
+        if who then
+            return { kind = "robbery", player = who, place = stripArticle(place),
+                     amount = tonumber((amount:gsub(",", ""))), clean = clean }
+        end
+
         who, amount, place = clean:match("(%S+) stole %$([%d,]+) from ([^!]+)")
         if who then
             return { kind = "robbery", player = who, place = stripArticle(place),
                      amount = tonumber((amount:gsub(",", ""))), clean = clean }
+        end
+
+        who, place = clean:match("(%S+) just robbed ([^!%.]+)")
+        if who then
+            return { kind = "robbery", player = who, place = stripArticle(place),
+                     amount = 0, clean = clean }
+        end
+
+        who, place = clean:match("(%S+) robbed ([^!%.]+)")
+        if who then
+            return { kind = "robbery", player = who, place = stripArticle(place),
+                     amount = 0, clean = clean }
         end
 
         who = clean:match("(%S+) has defeated the VP")
@@ -337,7 +359,7 @@ local function main()
 
         local robRate = perHour(robberyCount, elapsed)
         if robRate then
-            table.insert(lines, string.format("**Robberies/hour:** `%.1f/h`", robRate))
+            table.insert(lines, string.format("**Robberies/hour:** `%d/h`", math.floor(robRate + 0.5)))
         end
         return table.concat(lines, "\n")
     end
@@ -367,7 +389,7 @@ local function main()
         if robRate then
             table.insert(fields, {
                 name = "Robberies/hour",
-                value = string.format("`%.1f/h`", robRate),
+                value = string.format("`%d/h`", math.floor(robRate + 0.5)),
                 inline = true,
             })
         end
