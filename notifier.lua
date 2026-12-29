@@ -363,7 +363,12 @@ local function main()
 
     -- ---------- sessao ----------
     local sessionStart = os.clock()
-    local robberyCount = 0
+    local sessionCounts = {
+        robbery = 0,
+        mansion = 0,
+        airdrop = 0,
+        color = 0,
+    }
 
     local function statsBlock()
         local lines = {}
@@ -384,20 +389,16 @@ local function main()
             end
         end
 
-        local robRate = perHour(robberyCount, elapsed)
+        table.insert(lines, string.format("**Robberies:** `%d`", sessionCounts.robbery))
+        local robRate = perHour(sessionCounts.robbery, elapsed)
         if robRate then
             table.insert(lines, string.format("**Robberies/hour:** `%d/h`", math.floor(robRate + 0.5)))
         end
-        return table.concat(lines, "\n")
-    end
 
-    local function totalsBlock()
-        local lines = {
-            string.format("**Total robberies:** `%d`", tonumber(actionCounts.robbery_total) or 0),
-            string.format("**Total mansions:** `%d`", tonumber(actionCounts.mansion) or 0),
-            string.format("**Total airdrops:** `%d`", tonumber(actionCounts.airdrop) or 0),
-            string.format("**Total Hyperchromes:** `%d`", tonumber(actionCounts.color) or 0),
-        }
+        table.insert(lines, string.format("**Mansions:** `%d`", sessionCounts.mansion))
+        table.insert(lines, string.format("**Airdrops:** `%d`", sessionCounts.airdrop))
+        table.insert(lines, string.format("**Hyperchromes:** `%d`", sessionCounts.color))
+
         return table.concat(lines, "\n")
     end
 
@@ -422,7 +423,7 @@ local function main()
             end
         end
 
-        local robRate = perHour(robberyCount, elapsed)
+        local robRate = perHour(sessionCounts.robbery, elapsed)
         if robRate then
             table.insert(fields, {
                 name = "Robberies/hour",
@@ -529,11 +530,6 @@ local function main()
                     inline = false,
                 })
             end
-            table.insert(stopFields, {
-                name = "Saved totals",
-                value = totalsBlock(),
-                inline = false,
-            })
             task.spawn(function()
                 sendEmbed("Script stopped", "Jailbreak Notifier was stopped.", 0x95A5A6, stopFields, "stop", false)
             end)
@@ -582,8 +578,8 @@ local function main()
             end
         end
 
-        if info.kind == "robbery" then
-            robberyCount += 1
+        if sessionCounts[info.kind] ~= nil then
+            sessionCounts[info.kind] += 1
         end
 
         local countData = recordAction(info)
