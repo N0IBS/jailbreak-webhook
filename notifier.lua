@@ -372,9 +372,15 @@ local function main()
         local current = readMoney()
         if current then
             table.insert(lines, string.format("**Money:** `$%s`", formatNumber(current)))
-            local rate = startMoney and perHour(current - startMoney, elapsed)
-            if rate then
-                table.insert(lines, string.format("**Money/hour:** `$%s`", formatNumber(rate)))
+            if startMoney then
+                local gained = current - startMoney
+                local sign = gained >= 0 and "+" or "-"
+                table.insert(lines, string.format("**Money gained:** `%s$%s`", sign, formatNumber(math.abs(gained))))
+
+                local rate = perHour(gained, elapsed)
+                if rate then
+                    table.insert(lines, string.format("**Money/hour:** `$%s`", formatNumber(rate)))
+                end
             end
         end
 
@@ -382,6 +388,16 @@ local function main()
         if robRate then
             table.insert(lines, string.format("**Robberies/hour:** `%d/h`", math.floor(robRate + 0.5)))
         end
+        return table.concat(lines, "\n")
+    end
+
+    local function totalsBlock()
+        local lines = {
+            string.format("**Total robberies:** `%d`", tonumber(actionCounts.robbery_total) or 0),
+            string.format("**Total mansions:** `%d`", tonumber(actionCounts.mansion) or 0),
+            string.format("**Total airdrops:** `%d`", tonumber(actionCounts.airdrop) or 0),
+            string.format("**Total Hyperchromes:** `%d`", tonumber(actionCounts.color) or 0),
+        }
         return table.concat(lines, "\n")
     end
 
@@ -467,13 +483,12 @@ local function main()
             )
             colorHex = 0x9B59B6 -- roxo
             mentionEveryone = isHyper(info.color)
+            table.insert(fields, {
+                name = "Total Hyperchromes",
+                value = string.format("`%d`", totalColors),
+                inline = true,
+            })
         end
-
-        table.insert(fields, {
-            name = "Total Hyperchromes",
-            value = string.format("`%d`", data.colorTotal or hyperTotal),
-            inline = true,
-        })
 
         for _, f in ipairs(buildStatsFields()) do
             table.insert(fields, f)
@@ -514,6 +529,11 @@ local function main()
                     inline = false,
                 })
             end
+            table.insert(stopFields, {
+                name = "Saved totals",
+                value = totalsBlock(),
+                inline = false,
+            })
             task.spawn(function()
                 sendEmbed("Script stopped", "Jailbreak Notifier was stopped.", 0x95A5A6, stopFields, "stop", false)
             end)
