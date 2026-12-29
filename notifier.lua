@@ -203,6 +203,12 @@ local function main()
         end
 
         local place, amount
+        who, place, amount = clean:match("(%S+) stole .- from (.-) and got %$([%d,]+)")
+        if who then
+            return { kind = "robbery", player = who, place = stripArticle(place),
+                     amount = tonumber((amount:gsub(",", ""))), clean = clean }
+        end
+
         who, place, amount = clean:match("(%S+) just robbed (.-) for %$([%d,]+)")
         if who then
             return { kind = "robbery", player = who, place = stripArticle(place),
