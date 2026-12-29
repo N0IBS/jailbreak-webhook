@@ -123,21 +123,36 @@ local function main()
             local prevPlace = tonumber(actionCounts.robbery_places[placeKey]) or 0
             local newPlace = prevPlace + 1
             actionCounts.robbery_places[placeKey] = newPlace
-            actionCounts.robbery_total = (tonumber(actionCounts.robbery_total) or 0) + 1
+
+            local newRobberyTotal = (tonumber(actionCounts.robbery_total) or 0) + 1
+            actionCounts.robbery_total = newRobberyTotal
+
             saveCounts()
-            return newPlace
+            return {
+                placeTotal = newPlace,
+                robberyTotal = newRobberyTotal,
+            }
         elseif info.kind == "mansion" then
-            actionCounts.mansion = (tonumber(actionCounts.mansion) or 0) + 1
+            local newMansion = (tonumber(actionCounts.mansion) or 0) + 1
+            actionCounts.mansion = newMansion
             saveCounts()
-            return actionCounts.mansion
+            return {
+                mansionTotal = newMansion,
+            }
         elseif info.kind == "airdrop" then
-            actionCounts.airdrop = (tonumber(actionCounts.airdrop) or 0) + 1
+            local newAirdrop = (tonumber(actionCounts.airdrop) or 0) + 1
+            actionCounts.airdrop = newAirdrop
             saveCounts()
-            return actionCounts.airdrop
+            return {
+                airdropTotal = newAirdrop,
+            }
         elseif info.kind == "color" then
-            actionCounts.color = (tonumber(actionCounts.color) or 0) + 1
+            local newColor = (tonumber(actionCounts.color) or 0) + 1
+            actionCounts.color = newColor
             saveCounts()
-            return actionCounts.color
+            return {
+                colorTotal = newColor,
+            }
         end
         return nil
     end
@@ -403,8 +418,10 @@ local function main()
         return fields
     end
 
-    local function buildEmbedData(info, actionTotal)
+    local function buildEmbedData(info, countData)
         local title, desc, colorHex, mentionEveryone
+        local data = countData or {}
+        local hyperTotal = tonumber(actionCounts.color) or 0
         local fields = {
             {
                 name = "Player",
@@ -415,24 +432,48 @@ local function main()
 
         if info.kind == "robbery" then
             title = "Robbery"
-            desc = string.format("**Place:** `%s`\n**Amount:** `$%s`\n**Total (%s):** `%d`",
-                info.place, formatNumber(info.amount or 0), info.place, actionTotal or 1)
+            desc = string.format(
+                "**Place:** `%s`\n**Amount:** `$%s`\n**Total (%s):** `%d`\n**Total robberies:** `%d`",
+                info.place,
+                formatNumber(info.amount or 0),
+                info.place,
+                data.placeTotal or 1,
+                data.robberyTotal or actionCounts.robbery_total or 1
+            )
             colorHex = 0x2ECC71 -- verde
         elseif info.kind == "mansion" then
             title = "Mansion robbed"
-            desc = string.format("**VP defeated**\n**Total mansions:** `%d`", actionTotal or 1)
+            desc = string.format(
+                "**VP defeated**\n**Total mansions:** `%d`",
+                data.mansionTotal or actionCounts.mansion or 1
+            )
             colorHex = 0xE74C3C -- vermelho
         elseif info.kind == "airdrop" then
             title = "Airdrop collected"
-            desc = string.format("An airdrop was collected.\n**Total airdrops:** `%d`", actionTotal or 1)
+            desc = string.format(
+                "An airdrop was collected.\n**Total airdrops:** `%d`",
+                data.airdropTotal or actionCounts.airdrop or 1
+            )
             colorHex = 0x3498DB -- azul
         elseif info.kind == "color" then
+            local totalColors = data.colorTotal or hyperTotal
             title = "Hyper color"
-            desc = string.format("**Color:** `%s %s Lvl%d`\n**Total colors:** `%d`",
-                info.rarity, info.color, info.level, actionTotal or 1)
+            desc = string.format(
+                "**Color:** `%s %s Lvl%d`\n**Total hyperchromes:** `%d`",
+                info.rarity,
+                info.color,
+                info.level,
+                totalColors
+            )
             colorHex = 0x9B59B6 -- roxo
             mentionEveryone = isHyper(info.color)
         end
+
+        table.insert(fields, {
+            name = "Total Hyperchromes",
+            value = string.format("`%d`", data.colorTotal or hyperTotal),
+            inline = true,
+        })
 
         for _, f in ipairs(buildStatsFields()) do
             table.insert(fields, f)
@@ -525,12 +566,12 @@ local function main()
             robberyCount += 1
         end
 
-        local actionTotal = recordAction(info)
+        local countData = recordAction(info)
 
         task.spawn(function()
             task.wait(SETTLE_SECONDS)
             if stopped then return end
-            local title, desc, colorHex, fields, mentionEveryone = buildEmbedData(info, actionTotal)
+            local title, desc, colorHex, fields, mentionEveryone = buildEmbedData(info, countData)
             sendEmbed(title, desc, colorHex, fields, info.kind, mentionEveryone)
         end)
     end
