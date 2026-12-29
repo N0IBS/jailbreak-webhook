@@ -199,6 +199,19 @@ local function main()
         return formatted
     end
 
+    local function formatDuration(seconds)
+        local total = math.max(0, math.floor(seconds or 0))
+        local hours = math.floor(total / 3600)
+        local minutes = math.floor((total % 3600) / 60)
+        local secs = total % 60
+        if hours > 0 then
+            return string.format("%dh %dm %ds", hours, minutes, secs)
+        elseif minutes > 0 then
+            return string.format("%dm %ds", minutes, secs)
+        end
+        return string.format("%ds", secs)
+    end
+
     local function stripArticle(place)
         local s = place:gsub("[!%.]+%s*$", "")
         s = s:gsub("^%s+", ""):gsub("%s+$", "")
@@ -381,6 +394,8 @@ local function main()
         local lines = {}
         local elapsed = os.clock() - sessionStart
 
+        table.insert(lines, string.format("**Duration:** `%s`", formatDuration(elapsed)))
+
         local current = readMoney()
         if current then
             table.insert(lines, string.format("**Money:** `$%s`", formatNumber(current)))
@@ -398,6 +413,20 @@ local function main()
 
         table.insert(lines, string.format("**Robberies:** `%d` (`+$%s`)", sessionCounts.robbery, formatNumber(sessionCounts.robbery_money)))
 
+        local robRate = perHour(sessionCounts.robbery, elapsed)
+        if robRate then
+            table.insert(lines, string.format("**Robberies/hour:** `%d/h`", math.floor(robRate + 0.5)))
+        end
+
+        table.insert(lines, string.format("**Mansions:** `%d` (`+$%s`)", sessionCounts.mansion, formatNumber(sessionCounts.mansion_money)))
+        table.insert(lines, string.format("**Airdrops:** `%d`", sessionCounts.airdrop))
+        table.insert(lines, string.format("**Hyperchromes:** `%d`", sessionCounts.color))
+
+        return table.concat(lines, "\n")
+    end
+
+    local function robberiesBreakdownBlock()
+        local lines = {}
         local placeNames = {}
         for placeName, count in pairs(sessionCounts.robbery_places) do
             if (tonumber(count) or 0) > 0 then
@@ -408,18 +437,8 @@ local function main()
         for _, placeName in ipairs(placeNames) do
             local pCount = tonumber(sessionCounts.robbery_places[placeName]) or 0
             local pMoney = tonumber(sessionCounts.robbery_place_money[placeName]) or 0
-            table.insert(lines, string.format("• **%s:** `%d` (`+$%s`)", placeName, pCount, formatNumber(pMoney)))
+            table.insert(lines, string.format("**%s:** `%d` (`+$%s`)", placeName, pCount, formatNumber(pMoney)))
         end
-
-        local robRate = perHour(sessionCounts.robbery, elapsed)
-        if robRate then
-            table.insert(lines, string.format("**Robberies/hour:** `%d/h`", math.floor(robRate + 0.5)))
-        end
-
-        table.insert(lines, string.format("**Mansions:** `%d` (`+$%s`)", sessionCounts.mansion, formatNumber(sessionCounts.mansion_money)))
-        table.insert(lines, string.format("**Airdrops:** `%d`", sessionCounts.airdrop))
-        table.insert(lines, string.format("**Hyperchromes:** `%d`", sessionCounts.color))
-
         return table.concat(lines, "\n")
     end
 
@@ -541,7 +560,7 @@ local function main()
                 {
                     name = "Player",
                     value = playerLabel(),
-                    inline = true,
+                    inline = false,
                 },
             }
             local extraStats = statsBlock()
@@ -549,7 +568,15 @@ local function main()
                 table.insert(stopFields, {
                     name = "Session stats",
                     value = extraStats,
-                    inline = false,
+                    inline = true,
+                })
+            end
+            local breakdown = robberiesBreakdownBlock()
+            if breakdown ~= "" then
+                table.insert(stopFields, {
+                    name = "Robberies breakdown",
+                    value = breakdown,
+                    inline = true,
                 })
             end
             task.spawn(function()
