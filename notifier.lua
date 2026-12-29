@@ -12,6 +12,8 @@ local NOTIFY_AIRDROP    = true   -- "collected an airdrop"
 local NOTIFY_COLORS     = true   -- "got a <raridade> <cor> LvlN"
 local ONLY_HYPER        = true   -- cores: so nomes que comecam com "Hyper"
 
+local MANSION_REWARD    = 13000  -- valor fixo ganho por mansao
+
 local WORKSPACE_FOLDER  = "JailbreakNotifier"
 local STATS_FILE        = WORKSPACE_FOLDER .. "/action_counts.json"
 
@@ -138,6 +140,7 @@ local function main()
             saveCounts()
             return {
                 mansionTotal = newMansion,
+                amount = MANSION_REWARD,
             }
         elseif info.kind == "airdrop" then
             local newAirdrop = (tonumber(actionCounts.airdrop) or 0) + 1
@@ -365,7 +368,11 @@ local function main()
     local sessionStart = os.clock()
     local sessionCounts = {
         robbery = 0,
+        robbery_money = 0,
+        robbery_places = {},
+        robbery_place_money = {},
         mansion = 0,
+        mansion_money = 0,
         airdrop = 0,
         color = 0,
     }
@@ -389,13 +396,27 @@ local function main()
             end
         end
 
-        table.insert(lines, string.format("**Robberies:** `%d`", sessionCounts.robbery))
+        table.insert(lines, string.format("**Robberies:** `%d` (`+$%s`)", sessionCounts.robbery, formatNumber(sessionCounts.robbery_money)))
+
+        local placeNames = {}
+        for placeName, count in pairs(sessionCounts.robbery_places) do
+            if (tonumber(count) or 0) > 0 then
+                table.insert(placeNames, placeName)
+            end
+        end
+        table.sort(placeNames)
+        for _, placeName in ipairs(placeNames) do
+            local pCount = tonumber(sessionCounts.robbery_places[placeName]) or 0
+            local pMoney = tonumber(sessionCounts.robbery_place_money[placeName]) or 0
+            table.insert(lines, string.format("• **%s:** `%d` (`+$%s`)", placeName, pCount, formatNumber(pMoney)))
+        end
+
         local robRate = perHour(sessionCounts.robbery, elapsed)
         if robRate then
             table.insert(lines, string.format("**Robberies/hour:** `%d/h`", math.floor(robRate + 0.5)))
         end
 
-        table.insert(lines, string.format("**Mansions:** `%d`", sessionCounts.mansion))
+        table.insert(lines, string.format("**Mansions:** `%d` (`+$%s`)", sessionCounts.mansion, formatNumber(sessionCounts.mansion_money)))
         table.insert(lines, string.format("**Airdrops:** `%d`", sessionCounts.airdrop))
         table.insert(lines, string.format("**Hyperchromes:** `%d`", sessionCounts.color))
 
@@ -461,7 +482,8 @@ local function main()
         elseif info.kind == "mansion" then
             title = "Mansion robbed"
             desc = string.format(
-                "**VP defeated**\n**Total mansions:** `%d`",
+                "**VP defeated**\n**Amount:** `+$%s`\n**Total mansions:** `%d`",
+                formatNumber(data.amount or MANSION_REWARD),
                 data.mansionTotal or actionCounts.mansion or 1
             )
             colorHex = 0xE74C3C -- vermelho
@@ -578,8 +600,20 @@ local function main()
             end
         end
 
-        if sessionCounts[info.kind] ~= nil then
+        if info.kind == "robbery" then
+            local gainedAmt = tonumber(info.amount) or 0
+            if gainedAmt > 0 then
+                local placeKey = info.place or "Unknown"
+                sessionCounts.robbery += 1
+                sessionCounts.robbery_money += gainedAmt
+                sessionCounts.robbery_places[placeKey] = (tonumber(sessionCounts.robbery_places[placeKey]) or 0) + 1
+                sessionCounts.robbery_place_money[placeKey] = (tonumber(sessionCounts.robbery_place_money[placeKey]) or 0) + gainedAmt
+            end
+        elseif sessionCounts[info.kind] ~= nil then
             sessionCounts[info.kind] += 1
+        end
+        if info.kind == "mansion" then
+            sessionCounts.mansion_money += MANSION_REWARD
         end
 
         local countData = recordAction(info)
