@@ -488,40 +488,47 @@ local function main()
         }
 
         if info.kind == "robbery" then
+            local placeKey = info.place or "Unknown"
+            local sessionPlace = tonumber(sessionCounts.robbery_places[placeKey]) or 0
             title = "Robbery"
             desc = string.format(
-                "**Place:** `%s`\n**Amount:** `$%s`\n**Total (%s):** `%d`\n**Total robberies:** `%d`",
+                "**Place:** `%s`\n**Amount:** `$%s`\n**Total (%s):** `%d` (session: `%d`)\n**Total robberies:** `%d` (session: `%d`)",
                 info.place,
                 formatNumber(info.amount or 0),
                 info.place,
                 data.placeTotal or 1,
-                data.robberyTotal or actionCounts.robbery_total or 1
+                sessionPlace,
+                data.robberyTotal or actionCounts.robbery_total or 1,
+                sessionCounts.robbery
             )
             colorHex = 0x2ECC71 -- verde
         elseif info.kind == "mansion" then
             title = "Mansion robbed"
             desc = string.format(
-                "**VP defeated**\n**Amount:** `+$%s`\n**Total mansions:** `%d`",
+                "**VP defeated**\n**Amount:** `+$%s`\n**Total mansions:** `%d` (session: `%d`)",
                 formatNumber(data.amount or MANSION_REWARD),
-                data.mansionTotal or actionCounts.mansion or 1
+                data.mansionTotal or actionCounts.mansion or 1,
+                sessionCounts.mansion
             )
             colorHex = 0xE74C3C -- vermelho
         elseif info.kind == "airdrop" then
             title = "Airdrop collected"
             desc = string.format(
-                "An airdrop was collected.\n**Total airdrops:** `%d`",
-                data.airdropTotal or actionCounts.airdrop or 1
+                "An airdrop was collected.\n**Total airdrops:** `%d` (session: `%d`)",
+                data.airdropTotal or actionCounts.airdrop or 1,
+                sessionCounts.airdrop
             )
             colorHex = 0x3498DB -- azul
         elseif info.kind == "color" then
             local totalColors = data.colorTotal or hyperTotal
             title = "Hyper color"
             desc = string.format(
-                "**Color:** `%s %s Lvl%d`\n**Total hyperchromes:** `%d`",
+                "**Color:** `%s %s Lvl%d`\n**Total hyperchromes:** `%d` (session: `%d`)",
                 info.rarity,
                 info.color,
                 info.level,
-                totalColors
+                totalColors,
+                sessionCounts.color
             )
             colorHex = 0x9B59B6 -- roxo
             mentionEveryone = isHyper(info.color)
