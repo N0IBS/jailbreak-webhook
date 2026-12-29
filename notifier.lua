@@ -79,6 +79,7 @@ local function main()
         mansion = 0,
         airdrop = 0,
         color = 0,
+        money_gained_all_time = 0,
     }
 
     local function saveCounts()
@@ -112,6 +113,7 @@ local function main()
                     actionCounts.mansion = tonumber(decoded.mansion) or 0
                     actionCounts.airdrop = tonumber(decoded.airdrop) or 0
                     actionCounts.color = tonumber(decoded.color) or 0
+                    actionCounts.money_gained_all_time = tonumber(decoded.money_gained_all_time) or 0
                 end
             end
         end)
@@ -163,6 +165,7 @@ local function main()
     -- ---------- dinheiro (opcional, nao bloqueia o inicio) ----------
     local money
     local startMoney
+    local lastRecordedSessionGain = 0
     task.spawn(function()
         pcall(function()
             local leaderstats = player:WaitForChild("leaderstats", 10)
@@ -186,6 +189,17 @@ local function main()
             return v
         end
         return nil
+    end
+
+    local function syncMoneyGainedAllTime(currentMoney)
+        if not currentMoney or not startMoney then return end
+        local gained = currentMoney - startMoney
+        if gained > lastRecordedSessionGain then
+            local delta = gained - lastRecordedSessionGain
+            lastRecordedSessionGain = gained
+            actionCounts.money_gained_all_time = (tonumber(actionCounts.money_gained_all_time) or 0) + delta
+            saveCounts()
+        end
     end
 
     -- ---------- funcoes puras ----------
@@ -398,6 +412,7 @@ local function main()
 
         local current = readMoney()
         if current then
+            syncMoneyGainedAllTime(current)
             table.insert(lines, string.format("**Money:** `$%s`", formatNumber(current)))
             if startMoney then
                 local gained = current - startMoney
@@ -409,6 +424,8 @@ local function main()
                     table.insert(lines, string.format("**Money/hour:** `$%s`", formatNumber(rate)))
                 end
             end
+            local allTimeMoney = tonumber(actionCounts.money_gained_all_time) or 0
+            table.insert(lines, string.format("**Money gained (all time):** `+$%s`", formatNumber(allTimeMoney)))
         end
 
         table.insert(lines, string.format("**Robberies:** `%d` (`+$%s`)", sessionCounts.robbery, formatNumber(sessionCounts.robbery_money)))
@@ -448,6 +465,7 @@ local function main()
 
         local current = readMoney()
         if current then
+            syncMoneyGainedAllTime(current)
             table.insert(fields, {
                 name = "Money",
                 value = string.format("`$%s`", formatNumber(current)),
